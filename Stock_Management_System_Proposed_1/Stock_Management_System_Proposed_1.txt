@@ -1,0 +1,1287 @@
+Stock_Management_System_Proposed_1
+
+1.server.js:
+
+
+const express = require("express");
+const mysql = require("mysql2");
+const cors = require("cors");
+
+const app = express();
+
+app.use(cors());
+app.use(express.json());
+
+const db = mysql.createConnection({
+  host: "localhost",
+  user: "root",
+  password: "",
+  database: "SMS",
+});
+
+db.connect((err) => {
+  if (err) {
+    console.log(err);
+  } else {
+    console.log("Database Connected");
+  }
+});
+
+
+// ================= AUTH =================
+
+// SIGNUP
+app.post("/api/signup", (req, res) => {
+  const { username, password } = req.body;
+
+  const sql =
+    "INSERT INTO users(username,password) VALUES(?,?)";
+
+  db.query(sql, [username, password], (err, result) => {
+    if (err) {
+      return res.json({ message: "Error" });
+    }
+
+    res.json({ message: "Signup Successful" });
+  });
+});
+
+
+// LOGIN
+app.post("/api/login", (req, res) => {
+  const { username, password } = req.body;
+
+  const sql =
+    "SELECT * FROM users WHERE username=? AND password=?";
+
+  db.query(sql, [username, password], (err, result) => {
+    if (err) {
+      return res.json({ message: "Error" });
+    }
+
+    if (result.length > 0) {
+      res.json({
+        token: "simple-token",
+        username: result[0].username,
+      });
+    } else {
+      res.json({
+        message: "Invalid Credentials",
+      });
+    }
+  });
+});
+
+
+// ================= PRODUCTS =================
+
+app.post("/api/products", (req, res) => {
+  const {
+    productCode,
+    productName,
+    category,
+    quantityInStock,
+    unitPrice,
+    supplierName,
+    dateReceived,
+  } = req.body;
+
+  const sql = `
+    INSERT INTO Product
+    VALUES (?, ?, ?, ?, ?, ?, ?)
+  `;
+
+  db.query(
+    sql,
+    [
+      productCode,
+      productName,
+      category,
+      quantityInStock,
+      unitPrice,
+      supplierName,
+      dateReceived,
+    ],
+    (err, result) => {
+      if (err) {
+        return res.json({ message: "Error" });
+      }
+
+      res.json({
+        message: "Product Added Successfully",
+      });
+    }
+  );
+});
+
+
+app.get("/api/products", (req, res) => {
+  const sql = "SELECT * FROM Product";
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      return res.json({ message: "Error" });
+    }
+
+    res.json(result);
+  });
+});
+
+
+// ================= WAREHOUSES =================
+
+app.post("/api/warehouses", (req, res) => {
+  const {
+    warehouseCode,
+    warehouseName,
+    warehouseLocation,
+  } = req.body;
+
+  const sql = `
+    INSERT INTO Warehouse
+    VALUES (?, ?, ?)
+  `;
+
+  db.query(
+    sql,
+    [
+      warehouseCode,
+      warehouseName,
+      warehouseLocation,
+    ],
+    (err, result) => {
+      if (err) {
+        return res.json({ message: "Error" });
+      }
+
+      res.json({
+        message: "Warehouse Added Successfully",
+      });
+    }
+  );
+});
+
+
+app.get("/api/warehouses", (req, res) => {
+  const sql = "SELECT * FROM Warehouse";
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      return res.json({ message: "Error" });
+    }
+
+    res.json(result);
+  });
+});
+
+
+// ================= TRANSACTIONS =================
+
+app.get("/api/transactions", (req, res) => {
+  const sql = "SELECT * FROM StockTransaction";
+
+  db.query(sql, (err, result) => {
+    if (err) {
+      return res.json({ message: "Error" });
+    }
+
+    res.json(result);
+  });
+});
+
+
+app.post("/api/transactions", (req, res) => {
+  const {
+    productCode,
+    warehouseCode,
+    transactionDate,
+    quantityMoved,
+    transactionType,
+  } = req.body;
+
+  const sql = `
+    INSERT INTO StockTransaction
+    (productCode, warehouseCode, transactionDate, quantityMoved, transactionType)
+    VALUES (?, ?, ?, ?, ?)
+  `;
+
+  db.query(
+    sql,
+    [
+      productCode,
+      warehouseCode,
+      transactionDate,
+      quantityMoved,
+      transactionType,
+    ],
+    (err, result) => {
+      if (err) {
+        return res.json({ message: "Error" });
+      }
+
+      res.json({
+        message: "Transaction Added",
+      });
+    }
+  );
+});
+
+
+app.put("/api/transactions/:id", (req, res) => {
+  const id = req.params.id;
+
+  const {
+    productCode,
+    warehouseCode,
+    transactionDate,
+    quantityMoved,
+    transactionType,
+  } = req.body;
+
+  const sql = `
+    UPDATE StockTransaction
+    SET productCode=?,
+    warehouseCode=?,
+    transactionDate=?,
+    quantityMoved=?,
+    transactionType=?
+    WHERE transactionId=?
+  `;
+
+  db.query(
+    sql,
+    [
+      productCode,
+      warehouseCode,
+      transactionDate,
+      quantityMoved,
+      transactionType,
+      id,
+    ],
+    (err, result) => {
+      if (err) {
+        return res.json({ message: "Error" });
+      }
+
+      res.json({
+        message: "Updated Successfully",
+      });
+    }
+  );
+});
+
+
+app.delete("/api/transactions/:id", (req, res) => {
+  const id = req.params.id;
+
+  const sql =
+    "DELETE FROM StockTransaction WHERE transactionId=?";
+
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      return res.json({ message: "Error" });
+    }
+
+    res.json({
+      message: "Deleted Successfully",
+    });
+  });
+});
+
+
+// ================= REPORT =================
+
+app.get("/api/report", (req, res) => {
+
+  const stockSql = "SELECT * FROM Product";
+
+  // DAILY
+  const dailySql = `
+    SELECT *
+    FROM StockTransaction
+    WHERE DATE(transactionDate) = CURDATE()
+  `;
+
+  // WEEKLY
+  const weeklySql = `
+    SELECT *
+    FROM StockTransaction
+    WHERE YEARWEEK(DATE(transactionDate), 1)
+    = YEARWEEK(CURDATE(), 1)
+  `;
+
+  // MONTHLY
+  const monthlySql = `
+    SELECT *
+    FROM StockTransaction
+    WHERE MONTH(DATE(transactionDate)) = MONTH(CURDATE())
+    AND YEAR(DATE(transactionDate)) = YEAR(CURDATE())
+  `;
+
+  db.query(stockSql, (err, stockResult) => {
+
+    db.query(dailySql, (err, dailyResult) => {
+
+      db.query(weeklySql, (err, weeklyResult) => {
+
+        db.query(monthlySql, (err, monthlyResult) => {
+
+          res.json({
+            stock: stockResult,
+
+            daily: {
+              count: dailyResult.length,
+              records: dailyResult,
+            },
+
+            weekly: {
+              count: weeklyResult.length,
+              records: weeklyResult,
+            },
+
+            monthly: {
+              count: monthlyResult.length,
+              records: monthlyResult,
+            },
+          });
+
+        });
+
+      });
+
+    });
+
+  });
+
+});
+app.listen(5000, () => {
+  console.log("Server Running on Port 5000");
+});
+
+
+
+2.App.js :
+
+
+import React, { useState } from "react";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  Navigate,
+} from "react-router-dom";
+
+import Login from "./Login";
+import Signup from "./Signup";
+import Home from "./Home";
+import Product from "./Product";
+import Warehouse from "./Warehouse";
+import Transactions from "./Transactions";
+import Report from "./Report";
+
+function App() {
+  const [token, setToken] = useState(
+    localStorage.getItem("token")
+  );
+
+  const [username, setUsername] = useState(
+    localStorage.getItem("username")
+  );
+
+  // LOGOUT FUNCTION
+  const logout = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("username");
+
+    setToken(null);
+    setUsername(null);
+  };
+
+  // PROTECTED ROUTE FUNCTION
+  const PrivateRoute = ({ children }) => {
+    return token ? children : <Navigate to="/" />;
+  };
+
+  return (
+    <BrowserRouter>
+
+      {/* NAVBAR */}
+      {token && (
+        <nav className="bg-blue-400 text-white px-8 py-2 flex justify-between items-center">
+
+          <h1 className="text-2xl font-bold text-blue-900">
+            StockHub Ltd System
+          </h1>
+
+          <div className="space-x-6">
+            <Link to="/home">Home</Link>
+
+            <Link to="/products">
+              Products
+            </Link>
+
+            <Link to="/warehouses">
+              Warehouses
+            </Link>
+
+            <Link to="/transactions">
+              Transactions
+            </Link>
+
+            <Link to="/reports">
+              Reports
+            </Link>
+          </div>
+
+          <div className="space-x-4">
+            <span>{username}</span>
+
+            <button
+              onClick={logout}
+              className="bg-red-500 px-4 py-1 rounded"
+            >
+              Logout
+            </button>
+          </div>
+
+        </nav>
+      )}
+
+      {/* ROUTES */}
+      <Routes>
+
+        {/* LOGIN */}
+        <Route
+          path="/"
+          element={
+            token ? (
+              <Navigate to="/home" />
+            ) : (
+              <Login
+                setToken={setToken}
+                setUsername={setUsername}
+              />
+            )
+          }
+        />
+
+        {/* SIGNUP */}
+        <Route
+          path="/signup"
+          element={<Signup />}
+        />
+
+        {/* HOME */}
+        <Route
+          path="/home"
+          element={
+            <PrivateRoute>
+              <Home />
+            </PrivateRoute>
+          }
+        />
+
+        {/* PRODUCTS */}
+        <Route
+          path="/products"
+          element={
+            <PrivateRoute>
+              <Product />
+            </PrivateRoute>
+          }
+        />
+
+        {/* WAREHOUSES */}
+        <Route
+          path="/warehouses"
+          element={
+            <PrivateRoute>
+              <Warehouse />
+            </PrivateRoute>
+          }
+        />
+
+        {/* TRANSACTIONS */}
+        <Route
+          path="/transactions"
+          element={
+            <PrivateRoute>
+              <Transactions />
+            </PrivateRoute>
+          }
+        />
+
+        {/* REPORTS */}
+        <Route
+          path="/reports"
+          element={
+            <PrivateRoute>
+              <Report />
+            </PrivateRoute>
+          }
+        />
+
+      </Routes>
+           {/* FOOTER */}
+      {token && (
+        <footer className="bg-gray-900 text-white text-center py-4">
+
+          <p>
+            © 2026 StockHub Ltd - Kigali, Rwanda
+          </p>
+
+          <p className="text-sm mt-1">
+            Stock Management System
+          </p>
+
+        </footer>
+      )}
+    </BrowserRouter>
+  );
+}
+
+export default App;
+
+
+3.Home.js :
+
+import React from "react";
+
+function Home() {
+  return (
+    <div className="min-h-screen bg-gradient-to-r from-gray-700 via-gray-500 to-gray-400 text-white flex flex-col justify-center items-center">
+      
+      <h1 className="text-5xl font-bold mb-6">
+        Welcome to StockHub Ltd
+      </h1>
+
+      <p className="text-xl">
+        Stock Management System for Kigali Operations
+      </p>
+
+      <footer className="mt-10 text-lg">
+        Developed for Practical Examination
+      </footer>
+
+    </div>
+  );
+}
+
+export default Home;
+
+
+
+4.Login.js :
+
+
+import React, { useState } from "react";
+import axios from "axios";
+import { Link, useNavigate } from "react-router-dom";
+
+function Login({ setToken, setUsername }) {
+  const navigate = useNavigate();
+
+  const [formData, setFormData] = useState({
+    username: "",
+    password: "",
+  });
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    const response = await axios.post(
+      "http://localhost:5000/api/login",
+      formData
+    );
+
+    if (response.data.token) {
+      localStorage.setItem("token", response.data.token);
+      localStorage.setItem("username", response.data.username);
+
+      setToken(response.data.token);
+      setUsername(response.data.username);
+
+      navigate("/home");
+    } else {
+      alert(response.data.message);
+    }
+  };
+
+  return (
+    <div className="flex justify-center items-center h-screen bg-gray-200">
+      <div className="bg-white p-8 rounded-lg shadow-lg w-96">
+        <h1 className="text-3xl text-blue-700 text-center font-bold underline mb-6">
+          Login
+        </h1>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+
+          <input
+            type="text"
+            name="username"
+            placeholder="Username"
+            className="w-full border border-gray-300 rounded px-3 py-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            className="w-full border border-gray-300 rounded px-3 py-2"
+            onChange={handleChange}
+          />
+
+          <button className="bg-blue-500 text-white w-full py-2 rounded">
+            Login
+          </button>
+
+          <p className="text-center">
+            No account?
+            <Link to="/signup" className="text-blue-700 ml-2">
+              Signup
+            </Link>
+          </p>
+
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default Login;
+
+
+5.Product.js :
+
+
+
+import React, { useState } from "react";
+import axios from "axios";
+
+function Product() {
+
+  const [formData, setFormData] = useState({
+    productCode: "",
+    productName: "",
+    category: "",
+    quantityInStock: "",
+    unitPrice: "",
+    supplierName: "",
+    dateReceived: "",
+  });
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    await axios.post(
+      "http://localhost:5000/api/products",
+      formData
+    );
+
+    alert("Product Added Successfully");
+  };
+
+  return (
+    <div className="p-6 bg-gray-100 min-h-screen">
+
+      <div className="mx-auto bg-white p-6 rounded-lg">
+
+        <h1 className="text-2xl font-bold mb-6">
+          Product Form
+        </h1>
+
+        <form
+          onSubmit={handleSubmit}
+          className="grid md:grid-cols-4 gap-4"
+        >
+
+          <input
+            type="text"
+            name="productCode"
+            placeholder="Product Code"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="text"
+            name="productName"
+            placeholder="Product Name"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="text"
+            name="category"
+            placeholder="Category"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="number"
+            name="quantityInStock"
+            placeholder="Quantity"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="number"
+            name="unitPrice"
+            placeholder="Unit Price"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="text"
+            name="supplierName"
+            placeholder="Supplier Name"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="date"
+            name="dateReceived"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <button className="bg-blue-500 text-white p-2 rounded">
+            Save Product
+          </button>
+
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default Product;
+
+
+
+6.Report.js :
+
+
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+
+function Report() {
+
+  const [report, setReport] = useState({
+    stock: [],
+    daily: {},
+    weekly: {},
+    monthly: {},
+  });
+
+  useEffect(() => {
+    fetchReport();
+  }, []);
+
+  const fetchReport = async () => {
+    const response = await axios.get(
+      "http://localhost:5000/api/report"
+    );
+
+    setReport(response.data);
+  };
+
+  return (
+    <div className="p-6 bg-gray-100 min-h-screen">
+
+      <div className="bg-white p-6 rounded-lg">
+
+        <h1 className="text-3xl font-bold mb-6">
+          Stock Reports
+        </h1>
+
+
+        <h2 className="text-2xl font-bold mb-4">
+          Stock Availability
+        </h2>
+
+        <table className="w-full border mb-8">
+
+          <thead className="bg-gray-500 text-white">
+            <tr>
+              <th className="p-2">Product Code</th>
+              <th className="p-2">Product Name</th>
+              <th className="p-2">Category</th>
+              <th className="p-2">Quantity</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {report.stock.map((item) => (
+              <tr key={item.productCode} className="text-center border-b">
+
+                <td className="p-2">{item.productCode}</td>
+                <td className="p-2">{item.productName}</td>
+                <td className="p-2">{item.category}</td>
+                <td className="p-2">{item.quantityInStock}</td>
+
+              </tr>
+            ))}
+          </tbody>
+
+        </table>
+
+
+      </div>
+    </div>
+  );
+}
+
+export default Report;
+
+
+
+
+7.Signup.js  :
+
+
+import React, { useState } from "react";
+import axios from "axios";
+import { Link, useNavigate } from "react-router-dom";
+
+function Signup() {
+  const navigate = useNavigate();
+
+  const [formData, setFormData] = useState({
+    username: "",
+    password: "",
+  });
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    await axios.post(
+      "http://localhost:5000/api/signup",
+      formData
+    );
+
+    alert("Account Created Successfully");
+
+    navigate("/");
+  };
+
+  return (
+    <div className="flex justify-center items-center h-screen bg-gray-200">
+      <div className="bg-white p-8 rounded-lg shadow-lg w-96">
+        <h1 className="text-3xl text-blue-700 text-center font-bold underline mb-6">
+          Signup
+        </h1>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+
+          <input
+            type="text"
+            name="username"
+            placeholder="Username"
+            className="w-full border border-gray-300 rounded px-3 py-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="password"
+            name="password"
+            placeholder="Password"
+            className="w-full border border-gray-300 rounded px-3 py-2"
+            onChange={handleChange}
+          />
+
+          <button className="bg-blue-500 text-white w-full py-2 rounded">
+            Signup
+          </button>
+
+          <p className="text-center">
+            Already have account?
+            <Link to="/" className="text-blue-700 ml-2">
+              Login
+            </Link>
+          </p>
+
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default Signup;
+
+
+
+8.Transactions.js  :
+
+
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+
+function Transactions() {
+
+  const [transactions, setTransactions] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+
+  const [formData, setFormData] = useState({
+    productCode: "",
+    warehouseCode: "",
+    transactionDate: "",
+    quantityMoved: "",
+    transactionType: "",
+  });
+
+  const [editingId, setEditingId] = useState(null);
+
+  useEffect(() => {
+    fetchTransactions();
+    fetchProducts();
+    fetchWarehouses();
+  }, []);
+
+  const fetchTransactions = async () => {
+    const response = await axios.get(
+      "http://localhost:5000/api/transactions"
+    );
+
+    setTransactions(response.data);
+  };
+
+  const fetchProducts = async () => {
+    const response = await axios.get(
+      "http://localhost:5000/api/products"
+    );
+
+    setProducts(response.data);
+  };
+
+  const fetchWarehouses = async () => {
+    const response = await axios.get(
+      "http://localhost:5000/api/warehouses"
+    );
+
+    setWarehouses(response.data);
+  };
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    if (editingId) {
+      await axios.put(
+        `http://localhost:5000/api/transactions/${editingId}`,
+        formData
+      );
+
+      alert("Transaction Updated");
+    } else {
+      await axios.post(
+        "http://localhost:5000/api/transactions",
+        formData
+      );
+
+      alert("Transaction Added");
+    }
+
+    fetchTransactions();
+
+    setFormData({
+      productCode: "",
+      warehouseCode: "",
+      transactionDate: "",
+      quantityMoved: "",
+      transactionType: "",
+    });
+
+    setEditingId(null);
+  };
+
+  const handleEdit = (transaction) => {
+    setFormData(transaction);
+    setEditingId(transaction.transactionId);
+  };
+
+  const handleDelete = async (id) => {
+    await axios.delete(
+      `http://localhost:5000/api/transactions/${id}`
+    );
+
+    fetchTransactions();
+  };
+
+  return (
+    <div className="p-6 bg-gray-100 min-h-screen">
+
+      <div className="bg-white p-6 rounded-lg">
+
+        <h1 className="text-2xl font-bold mb-6">
+          Stock Transactions
+        </h1>
+
+        <form
+          onSubmit={handleSubmit}
+          className="grid md:grid-cols-4 gap-4 mb-6"
+        >
+
+          <select
+            name="productCode"
+            className="border p-2"
+            value={formData.productCode}
+            onChange={handleChange}
+          >
+            <option value="">Select Product</option>
+
+            {products.map((product) => (
+              <option
+                key={product.productCode}
+                value={product.productCode}
+              >
+                {product.productCode}
+              </option>
+            ))}
+          </select>
+
+          <select
+            name="warehouseCode"
+            className="border p-2"
+            value={formData.warehouseCode}
+            onChange={handleChange}
+          >
+            <option value="">Select Warehouse</option>
+
+            {warehouses.map((warehouse) => (
+              <option
+                key={warehouse.warehouseCode}
+                value={warehouse.warehouseCode}
+              >
+                {warehouse.warehouseCode}
+              </option>
+            ))}
+          </select>
+
+          <input
+            type="date"
+            name="transactionDate"
+            className="border p-2"
+            value={formData.transactionDate}
+            onChange={handleChange}
+          />
+
+          <input
+            type="number"
+            name="quantityMoved"
+            placeholder="Quantity Moved"
+            className="border p-2"
+            value={formData.quantityMoved}
+            onChange={handleChange}
+          />
+
+          <input
+            type="text"
+            name="transactionType"
+            placeholder="Transaction Type"
+            className="border p-2"
+            value={formData.transactionType}
+            onChange={handleChange}
+          />
+
+          <button className="bg-blue-500 text-white p-2 rounded">
+            {editingId ? "Update" : "Save"}
+          </button>
+
+        </form>
+
+
+        <table className="bg-white p-6 rounded-lg w-full border">
+
+          <thead className="bg-gray-600 text-white">
+            <tr>
+              <th className="p-2">ID</th>
+              <th className="p-2">Product</th>
+              <th className="p-2">Warehouse</th>
+              <th className="p-2">Date</th>
+              <th className="p-2">Quantity</th>
+              <th className="p-2">Type</th>
+              <th className="p-2">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {transactions.map((transaction) => (
+              <tr key={transaction.transactionId} className="text-center border-b">
+
+                <td className="p-2">
+                  {transaction.transactionId}
+                </td>
+
+                <td className="p-2">
+                  {transaction.productCode}
+                </td>
+
+                <td className="p-2">
+                  {transaction.warehouseCode}
+                </td>
+
+                <td className="p-2">
+                  {transaction.transactionDate}
+                </td>
+
+                <td className="p-2">
+                  {transaction.quantityMoved}
+                </td>
+
+                <td className="p-2">
+                  {transaction.transactionType}
+                </td>
+
+                <td className="p-2 space-x-2">
+
+                  <button
+                    onClick={() => handleEdit(transaction)}
+                    className="bg-blue-500 text-white px-3 py-1 rounded"
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    onClick={() =>
+                      handleDelete(transaction.transactionId)
+                    }
+                    className="bg-red-500 text-white px-3 py-1 rounded"
+                  >
+                    Delete
+                  </button>
+
+                </td>
+
+              </tr>
+            ))}
+          </tbody>
+
+        </table>
+
+      </div>
+    </div>
+  );
+}
+
+export default Transactions;
+
+
+
+9.Warehouse.js  :
+
+
+
+import React, { useState } from "react";
+import axios from "axios";
+
+function Warehouse() {
+
+  const [formData, setFormData] = useState({
+    warehouseCode: "",
+    warehouseName: "",
+    warehouseLocation: "",
+  });
+
+  const handleChange = (e) => {
+    setFormData({
+      ...formData,
+      [e.target.name]: e.target.value,
+    });
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+
+    await axios.post(
+      "http://localhost:5000/api/warehouses",
+      formData
+    );
+
+    alert("Warehouse Added Successfully");
+  };
+
+  return (
+    <div className="p-6 bg-gray-100 min-h-screen">
+
+      <div className="mx-auto bg-white p-6 rounded-lg">
+
+        <h1 className="text-2xl font-bold mb-6">
+          Warehouse Form
+        </h1>
+
+        <form
+          onSubmit={handleSubmit}
+          className="grid md:grid-cols-4 gap-4"
+        >
+
+          <input
+            type="text"
+            name="warehouseCode"
+            placeholder="Warehouse Code"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="text"
+            name="warehouseName"
+            placeholder="Warehouse Name"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <input
+            type="text"
+            name="warehouseLocation"
+            placeholder="Warehouse Location"
+            className="border p-2"
+            onChange={handleChange}
+          />
+
+          <button className="bg-blue-500 text-white p-2 rounded">
+            Save Warehouse
+          </button>
+
+        </form>
+      </div>
+    </div>
+  );
+}
+
+export default Warehouse;
